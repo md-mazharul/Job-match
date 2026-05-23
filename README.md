@@ -19,8 +19,8 @@ A platform where **students** list their skills and the kind of campus job they 
 
 **1. Clone the repository:**
 ```bash
-git clone https://github.com/mdmazharulislamomit/campuslink.git
-cd campuslink
+git clone https://github.com/md-mazharul/Job-match.git
+cd Job-match
 ```
 
 **2. Start the app:**
@@ -67,8 +67,8 @@ docker compose up -d
 
 ### 1. Clone the repository
 ```bash
-git clone https://github.com/mdmazharulislamomit/campuslink.git
-cd campuslink
+git clone https://github.com/md-mazharul/Job-match.git
+cd Job-match
 ```
 
 ### 2. Install MySQL and create the database
