@@ -33,14 +33,16 @@ def register_user(name: str, email: str, password: str, role: str) -> tuple[bool
 
     if role == "student":
         run_query(
-            "INSERT INTO student_profiles (user_id, skills, desired_job_type, bio) "
-            "VALUES (%s, '', '', '')",
+            "INSERT INTO student_profiles "
+            "(user_id, college, major, skills, desired_job_type, availability, bio) "
+            "VALUES (%s, '', '', '', '', '', '')",
             (user_id,), fetch=None, commit=True,
         )
     else:
         run_query(
-            "INSERT INTO professor_profiles (user_id, department, bio) "
-            "VALUES (%s, '', '')",
+            "INSERT INTO professor_profiles "
+            "(user_id, department, preferred_college, preferred_major, looking_for, bio) "
+            "VALUES (%s, '', '', '', '', '')",
             (user_id,), fetch=None, commit=True,
         )
 

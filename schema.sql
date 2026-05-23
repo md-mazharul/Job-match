@@ -1,6 +1,7 @@
 -- Campus Skill Matching Database Schema
--- Run this once in MySQL before starting the app:
---   mysql -u root -p < schema.sql
+-- Fresh setup: mysql -u root -p < schema.sql
+-- Docker: schema auto-applied on first container start via docker-entrypoint-initdb.d
+-- Existing DB migration: run ALTER statements at the bottom of this file.
 
 CREATE DATABASE IF NOT EXISTS campus_match
     CHARACTER SET utf8mb4
@@ -8,7 +9,6 @@ CREATE DATABASE IF NOT EXISTS campus_match
 
 USE campus_match;
 
--- Single users table for both students and professors
 CREATE TABLE IF NOT EXISTS users (
     id              INT AUTO_INCREMENT PRIMARY KEY,
     name            VARCHAR(100) NOT NULL,
@@ -20,43 +20,47 @@ CREATE TABLE IF NOT EXISTS users (
     INDEX idx_email (email)
 );
 
--- Student profile: skills + the kind of campus job they want
 CREATE TABLE IF NOT EXISTS student_profiles (
     id                  INT AUTO_INCREMENT PRIMARY KEY,
     user_id             INT NOT NULL UNIQUE,
-    skills              TEXT,                   -- comma-separated, lowercase
-    desired_job_type    VARCHAR(150),           -- e.g. "Research Assistant"
+    college             VARCHAR(200),
+    major               VARCHAR(150),
+    skills              TEXT,
+    desired_job_type    VARCHAR(150),
     year_of_study       VARCHAR(20),
+    availability        TEXT,
+    bio                 TEXT,
+    resume_filename     VARCHAR(255),
+    resume_data         LONGBLOB,
+    updated_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS professor_profiles (
+    id                  INT AUTO_INCREMENT PRIMARY KEY,
+    user_id             INT NOT NULL UNIQUE,
+    department          VARCHAR(150),
+    preferred_college   VARCHAR(200),
+    preferred_major     VARCHAR(150),
+    looking_for         VARCHAR(150),
     bio                 TEXT,
     updated_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
--- Professor profile (lightweight; main content lives on job postings)
-CREATE TABLE IF NOT EXISTS professor_profiles (
-    id              INT AUTO_INCREMENT PRIMARY KEY,
-    user_id         INT NOT NULL UNIQUE,
-    department      VARCHAR(150),
-    bio             TEXT,
-    updated_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-);
-
--- A job/role a professor posts, with required skills
 CREATE TABLE IF NOT EXISTS job_postings (
     id                  INT AUTO_INCREMENT PRIMARY KEY,
     professor_id        INT NOT NULL,
     title               VARCHAR(200) NOT NULL,
     description         TEXT,
-    required_skills     TEXT,                   -- comma-separated, lowercase
-    job_type            VARCHAR(150),           -- e.g. "Research Assistant"
+    required_skills     TEXT,
+    job_type            VARCHAR(150),
     is_active           BOOLEAN DEFAULT TRUE,
     created_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (professor_id) REFERENCES users(id) ON DELETE CASCADE,
     INDEX idx_active (is_active)
 );
 
--- Applications students submit to job postings
 CREATE TABLE IF NOT EXISTS applications (
     id              INT AUTO_INCREMENT PRIMARY KEY,
     student_id      INT NOT NULL,
@@ -68,3 +72,16 @@ CREATE TABLE IF NOT EXISTS applications (
     FOREIGN KEY (job_id) REFERENCES job_postings(id) ON DELETE CASCADE,
     UNIQUE KEY uq_student_job (student_id, job_id)
 );
+
+-- ---- Migration for existing databases (skip if running fresh) ----
+-- ALTER TABLE student_profiles
+--     ADD COLUMN IF NOT EXISTS college           VARCHAR(200)  AFTER user_id,
+--     ADD COLUMN IF NOT EXISTS major             VARCHAR(150)  AFTER college,
+--     ADD COLUMN IF NOT EXISTS availability      TEXT          AFTER year_of_study,
+--     ADD COLUMN IF NOT EXISTS resume_filename   VARCHAR(255)  AFTER bio,
+--     ADD COLUMN IF NOT EXISTS resume_data       LONGBLOB      AFTER resume_filename;
+--
+-- ALTER TABLE professor_profiles
+--     ADD COLUMN IF NOT EXISTS preferred_college VARCHAR(200) AFTER department,
+--     ADD COLUMN IF NOT EXISTS preferred_major   VARCHAR(150) AFTER preferred_college,
+--     ADD COLUMN IF NOT EXISTS looking_for       VARCHAR(150) AFTER preferred_major;

@@ -42,8 +42,9 @@ def match_score(student_skills: list[str], required_skills: list[str]) -> tuple[
 
 def get_student_profile(user_id: int) -> dict | None:
     return run_query(
-        """SELECT u.id, u.name, u.email, sp.skills, sp.desired_job_type,
-                  sp.year_of_study, sp.bio
+        """SELECT u.id, u.name, u.email,
+                  sp.college, sp.major, sp.skills, sp.desired_job_type,
+                  sp.year_of_study, sp.availability, sp.bio, sp.resume_filename
            FROM users u
            JOIN student_profiles sp ON sp.user_id = u.id
            WHERE u.id = %s""",
@@ -51,14 +52,30 @@ def get_student_profile(user_id: int) -> dict | None:
     )
 
 
-def update_student_profile(user_id: int, skills: str, desired_job_type: str,
-                           year_of_study: str, bio: str):
+def update_student_profile(user_id: int, college: str, major: str, skills: str,
+                           desired_job_type: str, year_of_study: str,
+                           availability: str, bio: str):
     run_query(
         """UPDATE student_profiles
-           SET skills=%s, desired_job_type=%s, year_of_study=%s, bio=%s
+           SET college=%s, major=%s, skills=%s, desired_job_type=%s,
+               year_of_study=%s, availability=%s, bio=%s
            WHERE user_id=%s""",
-        (skills, desired_job_type, year_of_study, bio, user_id),
+        (college, major, skills, desired_job_type, year_of_study, availability, bio, user_id),
         fetch=None, commit=True,
+    )
+
+
+def update_student_resume(user_id: int, filename: str, data: bytes):
+    run_query(
+        "UPDATE student_profiles SET resume_filename=%s, resume_data=%s WHERE user_id=%s",
+        (filename, data, user_id), fetch=None, commit=True,
+    )
+
+
+def get_student_resume(user_id: int) -> dict | None:
+    return run_query(
+        "SELECT resume_filename, resume_data FROM student_profiles WHERE user_id=%s",
+        (user_id,), fetch="one",
     )
 
 
@@ -66,7 +83,9 @@ def update_student_profile(user_id: int, skills: str, desired_job_type: str,
 
 def get_professor_profile(user_id: int) -> dict | None:
     return run_query(
-        """SELECT u.id, u.name, u.email, pp.department, pp.bio
+        """SELECT u.id, u.name, u.email,
+                  pp.department, pp.preferred_college, pp.preferred_major,
+                  pp.looking_for, pp.bio
            FROM users u
            JOIN professor_profiles pp ON pp.user_id = u.id
            WHERE u.id = %s""",
@@ -74,10 +93,15 @@ def get_professor_profile(user_id: int) -> dict | None:
     )
 
 
-def update_professor_profile(user_id: int, department: str, bio: str):
+def update_professor_profile(user_id: int, department: str, preferred_college: str,
+                             preferred_major: str, looking_for: str, bio: str):
     run_query(
-        "UPDATE professor_profiles SET department=%s, bio=%s WHERE user_id=%s",
-        (department, bio, user_id), fetch=None, commit=True,
+        """UPDATE professor_profiles
+           SET department=%s, preferred_college=%s, preferred_major=%s,
+               looking_for=%s, bio=%s
+           WHERE user_id=%s""",
+        (department, preferred_college, preferred_major, looking_for, bio, user_id),
+        fetch=None, commit=True,
     )
 
 
@@ -98,7 +122,7 @@ def list_active_jobs() -> list[dict]:
     return run_query(
         """SELECT j.id, j.title, j.description, j.required_skills, j.job_type,
                   j.created_at, u.name AS professor_name, u.id AS professor_id,
-                  pp.department
+                  pp.department, pp.preferred_college, pp.preferred_major, pp.looking_for
            FROM job_postings j
            JOIN users u ON u.id = j.professor_id
            LEFT JOIN professor_profiles pp ON pp.user_id = u.id
@@ -111,8 +135,10 @@ def list_jobs_by_professor(professor_id: int) -> list[dict]:
     return run_query(
         """SELECT j.id, j.title, j.description, j.required_skills, j.job_type,
                   j.is_active, j.created_at,
-                  (SELECT COUNT(*) FROM applications a WHERE a.job_id = j.id) AS application_count
+                  (SELECT COUNT(*) FROM applications a WHERE a.job_id = j.id) AS application_count,
+                  pp.preferred_college, pp.preferred_major, pp.looking_for
            FROM job_postings j
+           LEFT JOIN professor_profiles pp ON pp.user_id = j.professor_id
            WHERE j.professor_id = %s
            ORDER BY j.created_at DESC""",
         (professor_id,),
@@ -169,7 +195,9 @@ def list_applications_for_job(job_id: int) -> list[dict]:
     return run_query(
         """SELECT a.id, a.status, a.message, a.applied_at,
                   u.id AS student_id, u.name AS student_name, u.email,
-                  sp.skills, sp.desired_job_type, sp.year_of_study, sp.bio
+                  sp.skills, sp.desired_job_type, sp.year_of_study, sp.bio,
+                  sp.college, sp.major, sp.availability,
+                  sp.resume_filename, sp.resume_data
            FROM applications a
            JOIN users u ON u.id = a.student_id
            JOIN student_profiles sp ON sp.user_id = u.id
