@@ -4,67 +4,144 @@ A platform where **students** list their skills and the kind of campus job they 
 
 ## Stack
 - **Frontend & backend:** Python + Streamlit
-- **Database:** MySQL
+- **Database:** MySQL 8.0
 - **Auth:** bcrypt password hashing
+- **Containerized:** Docker + Docker Compose
 
-## File overview
-| File | Purpose |
-|---|---|
-| `schema.sql` | Database & table definitions |
-| `db.py` | MySQL connection pool + query helper |
-| `auth.py` | Register / login (bcrypt) |
-| `models.py` | Profile, job, application logic + skill-matching algorithm |
-| `app.py` | Streamlit UI (student + professor portals) |
-| `requirements.txt` | Python dependencies |
+---
 
-## Setup
+## Run with Docker (recommended)
 
-### 1. Install MySQL and create the database
-Make sure MySQL is running, then load the schema:
+### Requirements
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) installed and running
+
+### Steps
+
+**1. Clone the repository:**
+```bash
+git clone https://github.com/mdmazharulislamomit/campuslink.git
+cd campuslink
+```
+
+**2. Start the app:**
+```bash
+docker compose up -d
+```
+
+**3. Wait 30 seconds, then load demo data:**
+```bash
+docker compose exec app python seed.py
+```
+
+**4. Open your browser:**
+```
+http://localhost:8501
+```
+
+### Demo login credentials (all use password `demo1234`)
+
+| Role | Email |
+|------|-------|
+| Professor | alice.chen@university.edu |
+| Professor | bob.martinez@university.edu |
+| Professor | sarah.johnson@university.edu |
+| Student | john.smith@student.edu |
+| Student | emily.davis@student.edu |
+| Student | michael.lee@student.edu |
+| Student | priya.patel@student.edu |
+
+### Stop the app
+```bash
+docker compose down
+```
+
+### Wipe database and start fresh
+```bash
+docker compose down -v
+docker compose up -d
+```
+
+---
+
+## Run without Docker (manual setup)
+
+### 1. Clone the repository
+```bash
+git clone https://github.com/mdmazharulislamomit/campuslink.git
+cd campuslink
+```
+
+### 2. Install MySQL and create the database
+Make sure MySQL is running, then:
 ```bash
 mysql -u root -p < schema.sql
 ```
 
-### 2. Install Python dependencies
+### 3. Install Python dependencies
 ```bash
-python -m venv venv
-source venv/bin/activate          # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-### 3. Configure the database connection
-Either edit `DB_CONFIG` in `db.py`, **or** set env vars:
+### 4. Set environment variables
 ```bash
 export DB_HOST=localhost
 export DB_USER=root
 export DB_PASSWORD=your_password
 export DB_NAME=campus_match
 ```
+Windows:
+```powershell
+set DB_HOST=localhost
+set DB_USER=root
+set DB_PASSWORD=your_password
+set DB_NAME=campus_match
+```
 
-### 4. Run the app
+### 5. Run the app
 ```bash
 streamlit run app.py
 ```
-Open the URL it prints (usually http://localhost:8501).
 
-## Using the app
+Open `http://localhost:8501` in your browser.
+
+---
+
+## File overview
+
+| File | Purpose |
+|------|---------|
+| `app.py` | Streamlit UI (student + professor portals) |
+| `models.py` | Profile, job, application logic + skill-matching algorithm |
+| `auth.py` | Register / login (bcrypt) |
+| `db.py` | MySQL connection helper (reads env vars) |
+| `schema.sql` | Database & table definitions |
+| `seed.py` | Loads demo data for professors, students, jobs, applications |
+| `requirements.txt` | Python dependencies |
+| `Dockerfile` | Builds the app image |
+| `docker-compose.yml` | Runs app + MySQL together |
+
+---
+
+## Features
 
 **Students**
-1. Sign up with role = *student*.
-2. On **My Profile**, enter your skills (e.g. `python, statistics, public speaking`) and what kind of campus job you want.
-3. On **Browse Jobs**, see every active posting with a real-time match percentage, the skills you have, and the ones you're missing. Apply to any with an optional message.
-4. Track decisions on **My Applications**.
+- Profile: college, major, year, skills, availability, resume upload (PDF/DOCX)
+- Browse jobs with real-time skill match % score
+- See ✅/ℹ️ indicators for college, major, and role preference match
+- Apply with an optional message
+- Track application statuses
 
 **Professors**
-1. Sign up with role = *professor*.
-2. Fill out your department on **My Profile**.
-3. **Post a Job** with required skills.
-4. On **My Postings**, expand each job to see applicants ranked by match score, then accept / reject them.
+- Profile: department, preferred student college, preferred major, role type
+- Post jobs with required skills
+- View applicants ranked by skill match score
+- See college/major/role match indicators per applicant
+- Download student resumes
+- Accept / reject applicants
 
 ## How matching works
-Skills are normalized (lowercased, trimmed, comma-split). For a job with N required skills and a student matching M of them, the score is `round(100 * M / N)`. Missing skills are also surfaced so both sides know exactly what's lacking.
+Skills are normalized (lowercased, trimmed, comma-split). For a job with N required skills and a student matching M of them, the score is `round(100 * M / N)`. Missing skills are surfaced so both sides know exactly what's lacking.
 
-## Notes
-- The first time you run the app the connection pool is initialized lazily — if MySQL credentials are wrong you'll see an error on the login page.
-- Passwords are stored as bcrypt hashes, never in plain text.
-- Email is the unique login identifier.
+## Security
+- Passwords stored as bcrypt hashes, never plain text
+- Email is the unique login identifier
